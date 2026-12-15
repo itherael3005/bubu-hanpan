@@ -72,7 +72,7 @@
   function pass(st) {
     var o = 1 - st.to, what = { pick: '몰래 고를 차례', guess: '맞힐 차례', num: '숫자를 넣을 차례', self: '적을 차례' }[st.next];
     main.innerHTML = '<div class="pass"><div class="shield">' + ICONS.lock + '</div><div class="big"><b>' + N(st.to) + '</b>에게<br>폰을 넘겨 주세요</div>' +
-      '<div class="warn">' + J(S.names[o], '은/는') + ' 화면을 보지 마세요</div><div class="sub">' + N(st.to) + '의 ' + what + '입니다.</div></div>';
+      '<div class="warn">넘겨 준 사람은 화면을 보지 마세요</div><div class="sub">' + N(st.to) + '의 ' + what + '입니다.</div></div>';
     foot.innerHTML = '<button class="btn pri" data-a="ok">' + N(st.to) + '입니다, 받았어요</button>';
   }
 
@@ -105,7 +105,7 @@
 
   function self(st, c) {
     var p = st.who, o = 1 - p;
-    main.innerHTML = qcard(c, '<div class="who">각자 적기. <b>' + N(p) + '</b>의 숫자와, ' + J(S.names[o], '이/가') + ' 몇이라고 할지 짐작을 적으세요.</div>') +
+    main.innerHTML = qcard(c, '<div class="who">각자 적기. <b>' + N(p) + '</b>의 숫자와, ' + '<b>' + N(o) + '</b> 몫이 몇일지 짐작을 적으세요.</div>') +
       stepper('a', '<b>' + N(p) + '</b> 본인', 0, c.max, 1, c.unit, 0) + stepper('b', '<b>' + N(o) + '</b> (짐작)', 0, c.max, 1, c.unit, 0);
     foot.innerHTML = '<button class="btn pri" data-a="self">' + (BB.lead(S) === p ? '적었어요 · 넘기기' : '적었어요 · 결과 보기') + '</button>';
   }
