@@ -12,7 +12,13 @@
     };
   }
   function shuffle(arr, r) { var a = arr.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(r() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
-  function byId(id) { for (var i = 0; i < BB.CARDS.length; i++) if (BB.CARDS[i].id === id) return BB.CARDS[i]; return null; }
+  function byId(id) {
+    for (var i = 0; i < BB.CARDS.length; i++) if (BB.CARDS[i].id === id) return BB.CARDS[i];
+    for (var j = 0; j < (BB.RETIRED || []).length; j++) if (BB.RETIRED[j].id === id) return BB.RETIRED[j];
+    return null;
+  }
+  // 새 판에 낼 수 있는 카드: 아이 카드는 '아이 있음'일 때만
+  function poolOf(m, kids) { return BB.CARDS.filter(function (c) { return c.m === m && (kids || !c.kid); }); }
   function penById(id) { for (var i = 0; i < BB.PENALTIES.length; i++) if (BB.PENALTIES[i].id === id) return BB.PENALTIES[i]; return null; }
 
   // 안 본 카드를 먼저, 그 안에서는 섞어서 n장 뽑는다. 한 판 안에서 같은 카드는 나오지 않는다.
@@ -22,14 +28,14 @@
     var old = shuffle(pool.filter(function (c) { return seen[c.id]; }), r);
     return fresh.concat(old).slice(0, n);
   }
-  function deal(mode, r, recent) {
+  function deal(mode, r, recent, kids) {
     var n = BB.PER_GAME;
     if (mode === 1 || mode === 2 || mode === 3) {
-      return pick(BB.CARDS.filter(function (c) { return c.m === mode; }), n, r, recent).map(function (c) { return c.id; });
+      return pick(poolOf(mode, kids), n, r, recent).map(function (c) { return c.id; });
     }
     var big = 1 + Math.floor(r() * 3), out = [];
     [1, 2, 3].forEach(function (m) {
-      out = out.concat(pick(BB.CARDS.filter(function (c) { return c.m === m; }), m === big ? 3 : 2, r, recent));
+      out = out.concat(pick(poolOf(m, kids), m === big ? 3 : 2, r, recent));
     });
     return shuffle(out, r).map(function (c) { return c.id; });
   }
@@ -38,8 +44,8 @@
     var seed = o.seed != null ? o.seed : Math.floor(Math.random() * 1e9);
     var r = rng(seed);
     var S = {
-      v: 1, mode: o.mode, names: o.names.slice(0, 2), seed: seed, rs: Math.floor(r() * 1e9),
-      deck: deal(o.mode, r, o.recent), idx: 0, first: Math.floor(r() * 2),
+      v: 1, mode: o.mode, names: o.names.slice(0, 2), seed: seed, rs: Math.floor(r() * 1e9), kids: o.kids ? 1 : 0, tb: 0,
+      deck: deal(o.mode, r, o.recent, o.kids), idx: 0, first: Math.floor(r() * 2),
       pts: [0, 0], ch: [0, 0], tok: [0, 0], log: [], step: null, cur: null, end: null
     };
     begin(S);
@@ -141,12 +147,23 @@
     return w + (has ? two[0] : two[1]);
   }
   function rate(S, i) { return S.ch[i] ? S.pts[i] / S.ch[i] : 0; }
-  // 승패: 맞힌 비율 → 쪽지 적은 쪽 → 비김(둘 다 벌칙)
+  function tied(S) { return Math.abs(rate(S, 0) - rate(S, 1)) <= 1e-9 && S.tok[0] === S.tok[1]; }
+  // 비겼을 때 '한 장 더': 각자 적기 카드(짐작이 더 가까운 쪽이 이김) 한 장을 덧붙인다. 최대 MAX_TB장.
+  function tieCard(S) {
+    if (!tied(S) || (S.tb || 0) >= BB.MAX_TB) return null;
+    var pool = poolOf(3, S.kids).filter(function (c) { return S.deck.indexOf(c.id) < 0; });
+    if (!pool.length) return null;
+    return shuffle(pool, rng(S.seed * 13 + 101 * ((S.tb || 0) + 1)))[0];
+  }
+  // 승패: 맞힌 비율 → 쪽지 적은 쪽 → 결승 카드 → 그래도 같으면 비김(둘 다 벌칙)
   function finish(S) {
+    var tc = tieCard(S);
+    if (tc) { S.tb = (S.tb || 0) + 1; S.deck.push(tc.id); begin(S); return; }
     var r0 = rate(S, 0), r1 = rate(S, 1), w = -1, why;
     if (Math.abs(r0 - r1) > 1e-9) { w = r0 > r1 ? 0 : 1; why = '맞힌 비율'; }
     else if (S.tok[0] !== S.tok[1]) { w = S.tok[0] < S.tok[1] ? 0 : 1; why = '비율이 같아 쪽지 수'; }
-    else why = '비율도 쪽지도 같다';
+    else why = S.tb ? '결승 카드까지 같다' : '비율도 쪽지도 같다';
+    if (w >= 0 && S.tb) why = '결승 카드 ' + S.tb + '장까지 가서 ' + why;
     var losers = w < 0 ? [0, 1] : [1 - w];
     var bag = shuffle(BB.PENALTIES.map(function (x) { return x.id; }), rng(S.seed * 31 + 7));
     var pen = {}; losers.forEach(function (l, k) { pen[l] = bag[k]; });
@@ -159,7 +176,7 @@
     E.pen[who] = E.bag[E.next++]; E.rerolled[who] = 1; return true;
   }
 
-  var api = { josa: josa, rng: rng, deal: deal, start: start, act: act, card: card, lead: lead, rate: rate, reroll: reroll, byId: byId, penById: penById };
+  var api = { josa: josa, rng: rng, deal: deal, tied: tied, tieCard: tieCard, poolOf: poolOf, start: start, act: act, card: card, lead: lead, rate: rate, reroll: reroll, byId: byId, penById: penById };
   root.BB = root.BB || {};
   for (var k in api) root.BB[k] = api[k];
   if (typeof module !== 'undefined' && module.exports) module.exports = root.BB;

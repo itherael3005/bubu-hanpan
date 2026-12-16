@@ -277,10 +277,11 @@ h2{font-size:20px;font-weight:800;margin:0 0 12px;letter-spacing:-.4px;word-brea
 .mini div{
   background:var(--surface);border:1px solid var(--line);border-radius:14px;
   padding:11px 12px;font-size:13px;color:var(--sub);
-  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  word-break:keep-all;line-height:1.4;
   font-variant-numeric:tabular-nums;
 }
 .mini b{font-size:17px;color:var(--ink)}
+.mini .nw{white-space:nowrap}
 
 /* 결과 점수판 */
 .board{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
@@ -331,3 +332,17 @@ h2{font-size:20px;font-weight:800;margin:0 0 12px;letter-spacing:-.4px;word-brea
 }
 .pen .rr[disabled]{opacity:.35}
 .small{font-size:13px;color:var(--muted);text-align:center;margin:10px 0 14px;word-break:keep-all}
+
+/* 아이 있음 고르기 (시작 화면 한 줄) */
+.kids{
+  display:flex;align-items:center;gap:10px;width:100%;min-height:46px;margin-top:12px;
+  text-align:left;font-size:14px;color:var(--sub);word-break:keep-all;
+}
+.kids i{
+  flex:none;width:24px;height:24px;border-radius:7px;border:1.5px solid var(--line2);
+  background:var(--recess);display:flex;align-items:center;justify-content:center;
+  font-style:normal;font-size:14px;font-weight:800;color:#111318;
+}
+.kids.on i{background:var(--m0);border-color:var(--m0)}
+.kids.on span{color:var(--ink)}
+.kids small{color:var(--muted);font-size:12px;margin-left:4px}

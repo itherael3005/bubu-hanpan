@@ -8,7 +8,7 @@
 
   function load() {
     var d = null; try { d = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { d = null; }
-    d = d || {}; d.names = d.names || ['나', '당신']; d.recent = d.recent || []; d.rec = d.rec || { w: [0, 0], tie: 0 }; d.game = d.game || null;
+    d = d || {}; d.names = d.names || ['나', '당신']; d.recent = d.recent || []; d.rec = d.rec || { w: [0, 0], tie: 0 }; d.game = d.game || null; d.kids = d.kids ? 1 : 0;
     return d;
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(D)); } catch (e) { /* 저장 못 해도 판은 계속 */ } }
@@ -32,7 +32,7 @@
     app.className = 'm' + (m || 0);
     var pips = '';
     for (var i = 0; i < S.deck.length; i++) pips += '<i class="pip ' + (i < S.idx || S.step.t === 'end' ? 'done' : (i === S.idx ? 'on' : '')) + '"></i>';
-    top.innerHTML = '<span class="chip">' + (S.step.t === 'end' ? '결과' : M[c.m].name + ' ' + (S.idx + 1) + '/' + S.deck.length) + '</span>' +
+    top.innerHTML = '<span class="chip">' + (S.step.t === 'end' ? '결과' : (S.idx >= BB.PER_GAME ? '결승 카드' + (S.tb > 1 ? ' ' + S.tb : '') : M[c.m].name + ' ' + (S.idx + 1) + '/' + BB.PER_GAME)) + '</span>' +
       '<span class="sc">' + N(0) + ' <b>' + S.pts[0] + '</b> · ' + N(1) + ' <b>' + S.pts[1] + '</b></span>' +
       '<button class="home" data-a="home" aria-label="처음으로">처음</button>';
     var old = document.querySelector('.pips'); if (old) old.remove();
@@ -62,7 +62,8 @@
       return '<button class="mode" data-a="mode" data-v="' + k + '"><span class="dot" style="color:' + col + '">' + ICONS[k] + '</span><div class="mbody"><b>' + M[k].name + '</b><span>' + M[k].how + '</span></div><span class="chev">' + ICONS.chev + '</span></button>';
     }).join('');
     main.innerHTML = '<div class="logo"><div class="hero-ico">' + ICONS.hero + '</div><span class="stamp">폰 하나 · 둘이서</span><h1>부부 한 판</h1><div class="sub">한 판에 카드 7장. 끝나면 누가 상대를 더 잘 아는지 나온다.<br>진 사람은 벌칙 카드.</div></div>' +
-      '<div class="card"><div class="names"><label>첫째 사람<input id="n0" maxlength="6" value="' + esc(D.names[0]) + '"></label><label>둘째 사람<input id="n1" maxlength="6" value="' + esc(D.names[1]) + '"></label></div></div>' +
+      '<div class="card"><div class="names"><label>첫째 사람<input id="n0" maxlength="6" value="' + esc(D.names[0]) + '"></label><label>둘째 사람<input id="n1" maxlength="6" value="' + esc(D.names[1]) + '"></label></div>' +
+      '<button class="kids' + (D.kids ? ' on' : '') + '" data-a="kids" aria-pressed="' + (D.kids ? 'true' : 'false') + '"><i>' + (D.kids ? '✓' : '') + '</i><span>우리 집에 아이가 있다 <small>육아 카드 넣기</small></span></button></div>' +
       (has ? '<button class="mode cont" data-a="cont"><span class="dot" style="color:var(--m0)">▶</span><div class="mbody"><b>하던 판 이어 하기</b><span>' + M[D.game.mode].name + ' · ' + (D.game.idx + 1) + '번째 카드</span></div><span class="chev">' + ICONS.chev + '</span></button>' : '') +
       '<div class="modes">' + modes + '</div>' +
       '<div class="rec">지금까지 ' + esc(D.names[0]) + ' ' + r.w[0] + '승 · ' + esc(D.names[1]) + ' ' + r.w[1] + '승 · 비김 ' + r.tie + '</div>';
@@ -72,7 +73,7 @@
   function pass(st) {
     var o = 1 - st.to, what = { pick: '몰래 고를 차례', guess: '맞힐 차례', num: '숫자를 넣을 차례', self: '적을 차례' }[st.next];
     main.innerHTML = '<div class="pass"><div class="shield">' + ICONS.lock + '</div><div class="big"><b>' + N(st.to) + '</b>에게<br>폰을 넘겨 주세요</div>' +
-      '<div class="warn">넘겨 준 사람은 화면을 보지 마세요</div><div class="sub">' + N(st.to) + '의 ' + what + '입니다.</div></div>';
+      '<div class="warn">넘겨 준 사람은 화면을 보지 마세요</div><div class="sub">' + (S.idx >= BB.PER_GAME && st.next === 'self' && st.to === BB.lead(S) ? '동점이라 결승 카드 한 장 더! 짐작이 더 가까운 쪽이 이깁니다.<br>' : '') + N(st.to) + '의 ' + what + '입니다.</div></div>';
     foot.innerHTML = '<button class="btn pri" data-a="ok">' + N(st.to) + '입니다, 받았어요</button>';
   }
 
@@ -116,10 +117,10 @@
     var stamp = { hit: '정답', miss: '땡', sync: '통함', apart: '따로', fake: '조작', est: '판정' }[r.kind];
     main.innerHTML = qcard(c) + '<div class="card res ' + r.kind + '"><div class="rtop"><div class="head">' + esc(r.head) + '</div><span class="stampbig">' + stamp + '</span></div><ul>' +
       r.lines.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul></div>' +
-      '<div class="mini"><div>' + N(0) + ' <b>' + S.pts[0] + '</b>점 · 쪽지 ' + S.tok[0] + '</div><div>' + N(1) + ' <b>' + S.pts[1] + '</b>점 · 쪽지 ' + S.tok[1] + '</div></div>' +
+      '<div class="mini"><div>' + N(0) + ' <b>' + S.pts[0] + '</b>점 · <span class="nw">쪽지 ' + S.tok[0] + '</span></div><div>' + N(1) + ' <b>' + S.pts[1] + '</b>점 · <span class="nw">쪽지 ' + S.tok[1] + '</span></div></div>' +
       (gain || tok ? '<p class="small">이번 카드: ' + [gain, tok].filter(Boolean).join(' / ') + '</p>' : '');
-    var last = S.idx + 1 >= S.deck.length;
-    foot.innerHTML = '<button class="btn pri" data-a="next">' + (last ? '점수판 보기' : '다음 카드') + '</button>';
+    var last = S.idx + 1 >= S.deck.length, more = last && BB.tied(S) && (S.tb || 0) < BB.MAX_TB;
+    foot.innerHTML = '<button class="btn pri" data-a="next">' + (more ? '동점! 결승 카드' : (last ? '점수판 보기' : '다음 카드')) + '</button>';
   }
 
   function end() {
@@ -149,7 +150,7 @@
     var n0 = ($('n0') && $('n0').value.trim()) || '나', n1 = ($('n1') && $('n1').value.trim()) || '당신';
     if (n0 === n1) n1 = n1 + '2';
     D.names = [n0, n1];
-    S = BB.start({ mode: mode, names: D.names, recent: D.recent });
+    S = BB.start({ mode: mode, names: D.names, recent: D.recent, kids: D.kids });
     D.recent = S.deck.concat(D.recent.filter(function (id) { return S.deck.indexOf(id) < 0; })).slice(0, 20);
     D.game = S; save(); render();
   }
@@ -165,6 +166,7 @@
     var b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
     var a = b.getAttribute('data-a'), v = b.getAttribute('data-v');
     if (a === 'mode') return newGame(+v);
+    if (a === 'kids') { D.kids = D.kids ? 0 : 1; save(); return home(); }
     if (a === 'cont') { S = D.game; return render(); }
     if (a === 'home') { S = null; return render(); }
     if (a === 'again') { var m = S.mode; S = null; render(); return newGame(m); }
